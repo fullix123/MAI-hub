@@ -6,6 +6,7 @@ import hmac
 import html
 import json
 import logging
+import re
 import secrets
 import time
 from urllib.error import HTTPError, URLError
@@ -568,11 +569,21 @@ def run_bot_loop(
     return processed_updates
 
 
+WEBHOOK_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
+
+
 def get_webhook_secret() -> str:
     """Вернуть секрет заголовка X-Telegram-Bot-Api-Secret-Token (из настроек или производный)."""
     explicit = getattr(settings, "TELEGRAM_WEBHOOK_SECRET", "").strip()
     if explicit:
-        return explicit
+        if WEBHOOK_SECRET_RE.match(explicit):
+            return explicit
+        # Render generateValue: true создаёт base64 с '+', '/' и '=' — нормализуем к [0-9a-f].
+        return hmac.new(
+            settings.SECRET_KEY.encode("utf-8"),
+            explicit.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()[:48]
     if not is_bot_configured():
         return ""
     return hmac.new(

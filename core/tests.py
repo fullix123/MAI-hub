@@ -1239,3 +1239,9 @@ class RenderDeploymentAndDbStorageTests(TestCase):
         self.assertEqual(calls[0][1]["url"], "https://mai-hub.onrender.com/telegram/webhook/")
         self.assertEqual(calls[0][1]["secret_token"], "wh_secret_abc")
         self.assertIn("https://mai-hub.onrender.com/telegram/webhook/", out.getvalue())
+
+        # Значения со спецсимволами (например base64 из Render generateValue) нормализуются в [0-9a-f]
+        with override_settings(TELEGRAM_WEBHOOK_SECRET="abc+def/ghi=="):
+            normalized = get_webhook_secret()
+            self.assertRegex(normalized, r"^[A-Za-z0-9_-]{1,256}$")
+            self.assertNotEqual(normalized, "abc+def/ghi==")
