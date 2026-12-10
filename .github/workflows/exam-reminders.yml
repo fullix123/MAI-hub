@@ -1,0 +1,67 @@
+name: Exam Reminders Cron
+
+on:
+  schedule:
+    # 09:00 UTC = 12:00 MSK; второй проход в 15:00 UTC (18:00 MSK) страхует дневные сбои
+    - cron: "0 9 * * *"
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger-reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake Render and trigger Telegram reminders
+        env:
+          RENDER_URL: https://mai-hub-rvbe.onrender.com
+          TELEGRAM_CRON_SECRET: ${{ secrets.TELEGRAM_CRON_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import time
+          from urllib.error import HTTPError, URLError
+          from urllib.request import Request, urlopen
+
+          base_url = os.environ["RENDER_URL"].rstrip("/")
+          cron_secret = os.environ.get("TELEGRAM_CRON_SECRET", "").strip()
+          if not cron_secret:
+              print("ERROR: TELEGRAM_CRON_SECRET GitHub secret is not set.", file=sys.stderr)
+              sys.exit(1)
+
+          awake = False
+          for attempt in range(1, 25):
+              try:
+                  req = Request(f"{base_url}/healthz/", headers={"User-Agent": "mai-hub-gh-cron/1.0"})
+                  with urlopen(req, timeout=20) as resp:
+                      body = resp.read().decode("utf-8", errors="replace").strip()
+                      if resp.status == 200 and body == "ok":
+                          print(f"Render awake on attempt {attempt}.")
+                          awake = True
+                          break
+                      print(f"Attempt {attempt}: status={resp.status}, body_len={len(body)} (waiting for 'ok')")
+              except (HTTPError, URLError, TimeoutError, OSError) as exc:
+                  print(f"Attempt {attempt}: {exc}")
+              time.sleep(10)
+
+          if not awake:
+              print("ERROR: Render service did not respond 'ok' on /healthz/ in time.", file=sys.stderr)
+              sys.exit(1)
+
+          cron_req = Request(
+              f"{base_url}/telegram/cron-reminders/",
+              method="POST",
+              data=b"",
+              headers={
+                  "X-Cron-Secret": cron_secret,
+                  "User-Agent": "mai-hub-gh-cron/1.0",
+              },
+          )
+          with urlopen(cron_req, timeout=30) as resp:
+              payload = json.loads(resp.read().decode("utf-8"))
+              print("Cron response:", json.dumps(payload, ensure_ascii=False))
+              if not payload.get("ok"):
+                  sys.exit(1)
+          PY

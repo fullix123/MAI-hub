@@ -54,6 +54,7 @@ from .services.telegram_bot import (
     get_webhook_secret,
     handle_update,
     is_bot_configured,
+    send_due_reminder_for_credit,
     send_due_reminders,
     send_test_notification,
 )
@@ -434,7 +435,8 @@ def schedule_view(request):
 @login_required
 @require_POST
 def toggle_credit_view(request):
-    user_group = _get_user_group(request.user)
+    profile, _ = StudentProfile.objects.select_related('group').get_or_create(user=request.user)
+    user_group = profile.group
     is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     try:
         week_offset = int((request.POST.get('week') or '0').strip())
@@ -478,16 +480,23 @@ def toggle_credit_view(request):
         messages.error(request, str(error))
         return redirect(redirect_target)
 
+    reminder_sent = False
+    if created and credit is not None:
+        reminder_sent = send_due_reminder_for_credit(profile, credit)
+
     status_text = (
         "Пара отмечена как зачёт и добавлена в «Экзамены»."
         if created
         else "Отметка зачёта снята."
     )
+    if reminder_sent:
+        status_text = f"{status_text} Напоминание отправлено в Telegram."
     if is_ajax:
         return JsonResponse({
             'ok': True,
             'marked': created,
             'credit_id': credit.id if credit else None,
+            'reminder_sent': reminder_sent,
             'message': status_text,
         })
 

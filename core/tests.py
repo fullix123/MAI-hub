@@ -1064,6 +1064,65 @@ class TelegramBotAndRemindersTests(TestCase):
             self.assertEqual(second_run["skipped_already_sent"], 3)
             self.assertEqual(len(sent_texts), 3)
 
+        # Отметка зачёта на завтра через schedule/toggle-credit после 12:00 МСК сразу досылает напоминание
+        client = Client()
+        client.force_login(self.user)
+        late_noon = timezone.localtime().replace(hour=13, minute=0, second=0, microsecond=0)
+        morning_same_day = timezone.localtime().replace(hour=10, minute=0, second=0, microsecond=0)
+        tomorrow_lesson = Lesson(
+            self.group.name,
+            late_noon.date() + timedelta(days=1),
+            time(16, 30),
+            time(18, 0),
+            "Защита информации",
+            ("ПЗ",),
+            (),
+            ("Б-507",),
+            (),
+        )
+        from core.services.assessments import build_lesson_key
+        lesson_key = build_lesson_key(tomorrow_lesson)
+
+        catchup_texts = []
+        with (
+            patch("core.views.get_cached_lessons", return_value=([tomorrow_lesson], None)),
+            patch("core.services.telegram_bot.timezone.localtime", return_value=morning_same_day),
+            patch("core.services.telegram_bot.send_telegram_message", side_effect=lambda cid, txt: catchup_texts.append((cid, txt)) or {"message_id": 10}),
+        ):
+            r_morning = client.post(
+                reverse("toggle_credit"),
+                {"lesson_key": lesson_key},
+                HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+            )
+            self.assertEqual(r_morning.status_code, 200)
+            self.assertFalse(r_morning.json()["reminder_sent"])
+            self.assertEqual(len(catchup_texts), 0)
+
+        # Снимаем и ставим после 12:00 МСК — уведомление приходит сразу и повтор не дублируется
+        client.post(reverse("toggle_credit"), {"lesson_key": lesson_key}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        with (
+            patch("core.views.get_cached_lessons", return_value=([tomorrow_lesson], None)),
+            patch("core.services.telegram_bot.timezone.localtime", return_value=late_noon),
+            patch("core.services.telegram_bot.send_telegram_message", side_effect=lambda cid, txt: catchup_texts.append((cid, txt)) or {"message_id": 11}),
+        ):
+            r_evening = client.post(
+                reverse("toggle_credit"),
+                {"lesson_key": lesson_key},
+                HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+            )
+            self.assertEqual(r_evening.status_code, 200)
+            payload = r_evening.json()
+            self.assertTrue(payload["marked"])
+            self.assertTrue(payload["reminder_sent"])
+            self.assertEqual(len(catchup_texts), 1)
+            self.assertIn("Защита информации", catchup_texts[0][1])
+
+            # Обычный cron позже в тот же день не дублирует уже отправленное напоминание
+            with patch("core.services.mai_schedule.get_lessons", return_value=[tomorrow_lesson]):
+                after_cron = send_due_reminders(now=late_noon + timedelta(minutes=30))
+                self.assertEqual(after_cron["sent"], 0)
+                self.assertGreaterEqual(after_cron["skipped_already_sent"], 1)
+
         # Management-команда send_exam_reminders --ignore-time работает без ошибок
         out = StringIO()
         with (

@@ -17,8 +17,12 @@ from django.core.cache import cache
 from django.db import IntegrityError, close_old_connections, transaction
 from django.utils import timezone
 
-from core.models import StudentProfile, TelegramNotificationLog
-from core.services.assessments import AssessmentItem, get_user_assessments
+from core.models import MarkedCredit, StudentProfile, TelegramNotificationLog
+from core.services.assessments import (
+    AssessmentItem,
+    assessment_from_credit,
+    get_user_assessments,
+)
 from core.services.mai_schedule import WEEKDAYS, get_cached_lessons
 
 logger = logging.getLogger(__name__)
@@ -420,6 +424,87 @@ def handle_update(update: dict) -> str | None:
     return reply
 
 
+def _deliver_assessment_reminder(
+    profile: StudentProfile,
+    item: AssessmentItem,
+    group_name: str,
+    *,
+    today,
+    offsets: set[int],
+) -> str:
+    """Отправить одно напоминание по событию, если наступил порог и дубля ещё нет."""
+    days_left = (item.date - today).days
+    if days_left not in offsets:
+        return "skipped_offset"
+
+    already_sent = TelegramNotificationLog.objects.filter(
+        user=profile.user,
+        event_key=item.key,
+        days_before=days_left,
+    ).exists()
+    if already_sent:
+        return "skipped_already_sent"
+
+    text = format_reminder_message(item, days_left, group_name)
+    try:
+        send_telegram_message(profile.telegram_chat_id, text)
+    except TelegramApiError as error:
+        logger.error(
+            "Ошибка отправки напоминания пользователю %s (%s): %s",
+            profile.user.username,
+            item.subject,
+            error,
+        )
+        return "errors"
+
+    try:
+        TelegramNotificationLog.objects.get_or_create(
+            user=profile.user,
+            event_key=item.key,
+            days_before=days_left,
+            defaults={"event_date": item.date},
+        )
+    except IntegrityError:
+        pass
+    return "sent"
+
+
+def send_due_reminder_for_credit(
+    profile: StudentProfile | None,
+    credit: MarkedCredit | None,
+    *,
+    now=None,
+) -> bool:
+    """Сразу дослать напоминание при отметке зачёта после часа ежедневной рассылки."""
+    if (
+        not is_bot_configured()
+        or profile is None
+        or credit is None
+        or not profile.telegram_chat_id
+        or not profile.telegram_notifications_enabled
+        or not credit.group_name
+    ):
+        return False
+
+    local_now = timezone.localtime(now or timezone.now())
+    reminder_hour = getattr(settings, "TELEGRAM_REMINDER_HOUR", 12)
+    if local_now.hour < reminder_hour:
+        return False
+
+    offsets = set(getattr(settings, "TELEGRAM_REMINDER_OFFSETS", (7, 3, 1)))
+    item = assessment_from_credit(credit)
+    return (
+        _deliver_assessment_reminder(
+            profile,
+            item,
+            credit.group_name,
+            today=local_now.date(),
+            offsets=offsets,
+        )
+        == "sent"
+    )
+
+
 def send_due_reminders(*, now=None, ignore_time: bool = False) -> dict[str, int]:
     """Проверить и отправить все положенные напоминания (за 7, 3 и 1 день)."""
     stats = {"sent": 0, "skipped_before_hour": 0, "skipped_already_sent": 0, "errors": 0}
@@ -461,42 +546,15 @@ def send_due_reminders(*, now=None, ignore_time: bool = False) -> dict[str, int]
             only_notifiable=True,
         )
         for item in items:
-            days_left = (item.date - today).days
-            if days_left not in offsets:
-                continue
-
-            already_sent = TelegramNotificationLog.objects.filter(
-                user=profile.user,
-                event_key=item.key,
-                days_before=days_left,
-            ).exists()
-            if already_sent:
-                stats["skipped_already_sent"] += 1
-                continue
-
-            text = format_reminder_message(item, days_left, group_name)
-            try:
-                send_telegram_message(profile.telegram_chat_id, text)
-            except TelegramApiError as error:
-                logger.error(
-                    "Ошибка отправки напоминания пользователю %s (%s): %s",
-                    profile.user.username,
-                    item.subject,
-                    error,
-                )
-                stats["errors"] += 1
-                continue
-
-            try:
-                TelegramNotificationLog.objects.get_or_create(
-                    user=profile.user,
-                    event_key=item.key,
-                    days_before=days_left,
-                    defaults={"event_date": item.date},
-                )
-            except IntegrityError:
-                pass
-            stats["sent"] += 1
+            outcome = _deliver_assessment_reminder(
+                profile,
+                item,
+                group_name,
+                today=today,
+                offsets=offsets,
+            )
+            if outcome in stats:
+                stats[outcome] += 1
 
     return stats
 
