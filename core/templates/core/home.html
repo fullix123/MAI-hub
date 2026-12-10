@@ -1,0 +1,98 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Предметы — МАИ Студент{% endblock %}
+
+{% block content %}
+{% if user.is_authenticated %}
+    <div class="page-header">
+        <h1 class="page-title">Предметы</h1>
+        <div class="actions-row">
+            {% if subjects %}
+                <a class="btn btn-primary" href="{% url 'create_subject' %}">+ Добавить предмет</a>
+                <form action="{% url 'import_subjects' %}" method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-secondary">Импортировать из расписания</button>
+                </form>
+            {% else %}
+                <a class="btn btn-secondary" href="{% url 'create_subject' %}">+ Добавить предмет</a>
+                <form action="{% url 'import_subjects' %}" method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary">Импортировать из расписания</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if not user_group %}
+        <div class="alert alert-warning">
+            У вас пока не выбрана учебная группа.
+            <a href="{% url 'profile' %}">Укажите группу в профиле</a>, чтобы смотреть расписание и делиться конспектами.
+        </div>
+    {% endif %}
+
+    {% if subjects %}
+        <section class="subjects-grid" aria-label="Учебные предметы">
+            {% for subject in subjects %}
+                <article class="subject-card">
+                    <div class="subject-card-top">
+                        <div class="subject-marker" aria-hidden="true">{{ subject.name|first|upper }}</div>
+                        <button id="subject-menu-btn-{{ subject.id }}"
+                                class="icon-more-btn"
+                                type="button"
+                                aria-label="Действия для предмета {{ subject.name }}"
+                                aria-haspopup="menu"
+                                aria-expanded="false"
+                                commandfor="subject-menu-{{ subject.id }}"
+                                command="toggle-popover">
+                            &ctdot;
+                        </button>
+                        <div id="subject-menu-{{ subject.id }}" class="popup-menu" popover="auto">
+                            <div class="popup-menu-list" focusgroup="menu nomemory" aria-labelledby="subject-menu-btn-{{ subject.id }}">
+                                <a class="popup-menu-item" href="{% url 'subject_detail' subject.id %}">Открыть</a>
+                                <button type="button"
+                                        class="popup-menu-item popup-menu-item-danger"
+                                        data-delete-url="{% url 'delete_subject' subject.id %}"
+                                        data-delete-title="Удалить предмет «{{ subject.name }}»?"
+                                        data-delete-desc="Все конспекты и файлы внутри него будут удалены навсегда.">
+                                    Удалить
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <h2 class="subject-title">
+                        <a href="{% url 'subject_detail' subject.id %}">{{ subject.name }}</a>
+                    </h2>
+                    <p class="caption">Конспектов: {{ subject.notes_count }}</p>
+                </article>
+            {% endfor %}
+        </section>
+    {% else %}
+        <div class="empty-state">
+            <div class="empty-pill">Предметов пока нет</div>
+            <p class="empty-subtitle">Добавьте предмет вручную или импортируйте их из расписания вашей группы</p>
+        </div>
+    {% endif %}
+{% else %}
+    <div class="page-header-top">
+        <h1 class="page-title">Учебный органайзер студента МАИ</h1>
+        <p class="body-muted" style="margin: 0;">
+            Личные и групповые конспекты в Markdown с формулами LaTeX, расписание пар и календарь сессии МАИ.
+        </p>
+    </div>
+
+    <div class="welcome-grid">
+        <div class="welcome-card">
+            <h2 class="section-title" style="margin-bottom: 8px;">Предметы и конспекты</h2>
+            <p class="caption">Редактор Markdown с предпросмотром формул KaTeX, вложением файлов и экспортом в .md.</p>
+        </div>
+        <div class="welcome-card">
+            <h2 class="section-title" style="margin-bottom: 8px;">Расписание и экзамены</h2>
+            <p class="caption">Актуальное расписание учебной группы МАИ, импорт предметов и обратный отсчёт до сессии.</p>
+        </div>
+        <div class="welcome-card">
+            <h2 class="section-title" style="margin-bottom: 8px;">Конспекты группы</h2>
+            <p class="caption">Открывайте доступ к выбранным конспектам для одногруппников в один клик.</p>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

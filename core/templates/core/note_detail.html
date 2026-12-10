@@ -1,0 +1,78 @@
+{% extends 'core/base.html' %}
+{% load markdown_extras %}
+
+{% block title %}{{ note.title }} — МАИ Студент{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-top">
+    {% if is_owner %}
+        <a class="back-link" href="{% url 'subject_detail' note.subject.id %}">&larr; Заметки</a>
+    {% else %}
+        <a class="back-link" href="{% url 'group_notes' %}">&larr; Конспекты группы</a>
+    {% endif %}
+
+    <div class="page-header">
+        <div class="page-header-top" style="gap: 10px;">
+            <h1 class="page-title">{{ note.title }}</h1>
+            <p class="note-meta-line">
+                Предмет: {{ note.subject.name }} &middot; Автор: {{ note.author.username }}{% if note.group %} ({{ note.group.name }}){% endif %}
+                {% if note.is_shared %}<span class="badge badge-blue" style="margin-left: 8px;">Доступна группе</span>{% endif %}
+            </p>
+        </div>
+
+        <div class="actions-row">
+            <a class="btn btn-secondary" href="{% url 'download_note_md' note.id %}">Скачать заметку</a>
+            {% if is_owner %}
+                <a class="btn btn-primary" href="{% url 'edit_note' note.id %}">Редактировать</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<section class="note-viewer">
+    <div class="note-viewer-box">
+        <div class="markdown-body">
+            {{ note.content|render_markdown }}
+        </div>
+
+        {% if note.files.all %}
+            <div class="note-files-box">
+                <h2 class="section-title">Прикреплённые файлы</h2>
+                <ul class="note-files-list">
+                    {% for file_obj in note.files.all %}
+                        <li>
+                            <a href="{% url 'download_note_file' file_obj.id %}" target="_blank" rel="noopener noreferrer">{{ file_obj.filename }}</a>
+                            <span class="caption">
+                                (<a href="{% url 'download_note_file' file_obj.id %}?download=1">скачать</a>)
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const container = document.querySelector(".markdown-body");
+        if (container && window.renderMathInElement) {
+            renderMathInElement(container, {
+                delimiters: [
+                    {left: "$$", right: "$$", display: true},
+                    {left: "$", right: "$", display: false}
+                ],
+                throwOnError: false
+            });
+        }
+    });
+</script>
+{% endblock %}

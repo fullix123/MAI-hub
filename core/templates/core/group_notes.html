@@ -1,0 +1,64 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Конспекты группы — МАИ Студент{% endblock %}
+
+{% block content %}
+<div class="page-header-top">
+    <a class="back-link" href="{% url 'home' %}">&larr; Предметы</a>
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">Конспекты группы</h1>
+            {% if user_group %}
+                <div class="page-subtitle-row">
+                    <span class="chip chip-blue">Группа {{ user_group.name }}</span>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if not user_group %}
+    <div class="alert alert-warning">
+        Учебная группа не выбрана. <a href="{% url 'profile' %}">Выберите группу в профиле</a>, чтобы видеть конспекты одногруппников.
+    </div>
+{% else %}
+    <search>
+        <form method="get" class="search-bar">
+            <input type="search" name="q" value="{{ query }}" placeholder="Поиск по предмету, теме или тексту..." aria-label="Поиск по конспектам группы">
+            <button type="submit" class="btn btn-secondary">Найти</button>
+            {% if query %}
+                <a class="btn btn-secondary" href="{% url 'group_notes' %}">Сбросить</a>
+            {% endif %}
+        </form>
+    </search>
+
+    {% if notes %}
+        <div class="notes-list">
+            {% for note in notes %}
+                <article class="note-card note-card-wide">
+                    <div class="note-card-info">
+                        <h2 class="note-card-title">
+                            <a href="{% url 'note_detail' note.id %}">{{ note.title }}</a>
+                        </h2>
+                        <p class="caption">
+                            {{ note.subject.name }} &middot; Автор: {{ note.author.username }} &middot; {{ note.created_at|date:"d.m.Y в H:i" }}
+                        </p>
+                    </div>
+                    <a class="btn btn-secondary" href="{% url 'note_detail' note.id %}">Открыть</a>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <div class="empty-pill">Общих заметок пока нет</div>
+            <p class="empty-subtitle">
+                {% if query %}
+                    По запросу «{{ query }}» ничего не найдено.
+                {% else %}
+                    В группе {{ user_group.name }} пока нет расшаренных конспектов.
+                {% endif %}
+            </p>
+        </div>
+    {% endif %}
+{% endif %}
+{% endblock %}

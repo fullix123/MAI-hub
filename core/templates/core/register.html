@@ -1,0 +1,118 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Регистрация студента — МАИ Студент{% endblock %}
+
+{% block body_class %}page-muted{% endblock %}
+
+{% block backdrop %}{% endblock %}
+
+{% block header %}
+<header class="topbar topbar-auth">
+    <div class="topbar-inner topbar-inner-centered">
+        <a class="brand" href="{% url 'home' %}">МАИ Студент</a>
+    </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="form-center-wrap">
+    <section class="form-card form-card-register">
+        <h1 class="page-title">Регистрация студента</h1>
+
+        {% if not has_groups %}
+            <div class="alert alert-warning" role="status">
+                В базе пока нет учебных групп. Загрузите их командой <code>python manage.py load_mai_groups</code> или добавьте в админке.
+            </div>
+        {% endif %}
+
+        <form method="post" style="display: flex; flex-direction: column; gap: 20px;">
+            {% csrf_token %}
+            {% if rate_limit_error %}
+                <div class="alert alert-error" role="alert">{{ rate_limit_error }}</div>
+            {% endif %}
+            {% if form.non_field_errors %}
+                <div class="alert alert-error" role="alert">
+                    {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="field-group">
+                <label class="field-label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+                <input id="{{ form.username.id_for_label }}"
+                       name="{{ form.username.html_name }}"
+                       type="text"
+                       class="control {% if form.username.errors %}is-invalid{% endif %}"
+                       value="{{ form.username.value|default_if_none:'' }}"
+                       maxlength="150"
+                       autocomplete="username"
+                       autocorrect="off"
+                       autocapitalize="none"
+                       spellcheck="false"
+                       enterkeyhint="next"
+                       required
+                       aria-describedby="reg-username-help {% if form.username.errors %}reg-username-errors{% endif %}"
+                       {% if form.username.errors %}aria-invalid="true"{% endif %}>
+                {% if form.username.errors %}
+                    <ul id="reg-username-errors" class="field-errors">
+                        {% for error in form.username.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+                <p id="reg-username-help" class="field-help">{{ form.username.help_text }}</p>
+            </div>
+
+            <div class="field-group">
+                <label class="field-label" for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
+                <input id="{{ form.password1.id_for_label }}"
+                       name="{{ form.password1.html_name }}"
+                       type="password"
+                       class="control {% if form.password1.errors %}is-invalid{% endif %}"
+                       autocomplete="new-password"
+                       enterkeyhint="next"
+                       required
+                       aria-describedby="reg-pass1-help {% if form.password1.errors %}reg-pass1-errors{% endif %}"
+                       {% if form.password1.errors %}aria-invalid="true"{% endif %}>
+                {% if form.password1.errors %}
+                    <ul id="reg-pass1-errors" class="field-errors">
+                        {% for error in form.password1.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+                <div id="reg-pass1-help" class="field-help">{{ form.password1.help_text|safe }}</div>
+            </div>
+
+            <div class="field-group">
+                <label class="field-label" for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>
+                <input id="{{ form.password2.id_for_label }}"
+                       name="{{ form.password2.html_name }}"
+                       type="password"
+                       class="control {% if form.password2.errors %}is-invalid{% endif %}"
+                       autocomplete="new-password"
+                       enterkeyhint="next"
+                       required
+                       {% if form.password2.errors %}aria-invalid="true" aria-describedby="reg-pass2-errors"{% endif %}>
+                {% if form.password2.errors %}
+                    <ul id="reg-pass2-errors" class="field-errors">
+                        {% for error in form.password2.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <div class="field-group">
+                <label class="field-label" for="{{ form.group.id_for_label }}">{{ form.group.label }}</label>
+                {% include "core/_group_combobox.html" with field=form.group error_id="reg-group-errors" %}
+                {% if form.group.errors %}
+                    <ul id="reg-group-errors" class="field-errors">
+                        {% for error in form.group.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Зарегистрироваться</button>
+        </form>
+
+        <div class="form-footer-link">
+            <span>Уже есть аккаунт?</span>
+            <a href="{% url 'login' %}">Войти</a>
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends 'core/base.html' %}
+
+{% block title %}{{ subject.name }} — МАИ Студент{% endblock %}
+
+{% block content %}
+<div class="page-header-top">
+    <a class="back-link" href="{% url 'home' %}">&larr; Предметы</a>
+    <div class="page-header">
+        <h1 class="page-title">{{ subject.name }}</h1>
+        <div class="actions-row">
+            <a class="btn btn-primary" href="{% url 'create_note' subject.id %}">+ Новая заметка</a>
+        </div>
+    </div>
+</div>
+
+{% if notes %}
+    <h2 class="section-title">Список заметок</h2>
+    <div class="notes-list">
+        {% for note in notes %}
+            <article class="note-card">
+                <div class="note-card-info">
+                    <h3 class="note-card-title">
+                        <a href="{% url 'note_detail' note.id %}">{{ note.title }}</a>
+                    </h3>
+                    <p class="caption">
+                        Добавлено: {{ note.created_at|date:"d.m.Y в H:i" }}{% if note.is_shared %} &middot; Доступна группе{% endif %}
+                    </p>
+                </div>
+                <button type="button"
+                        class="btn btn-danger"
+                        data-delete-url="{% url 'delete_note' note.id %}"
+                        data-delete-title="Удалить заметку «{{ note.title }}»?"
+                        data-delete-desc="Все прикреплённые файлы будут стерты навсегда.">
+                    Удалить
+                </button>
+            </article>
+        {% endfor %}
+    </div>
+{% elif query %}
+    <div class="empty-state">
+        <div class="empty-pill">Ничего не найдено</div>
+        <p class="empty-subtitle">По запросу «{{ query }}» заметок не найдено. <a href="{% url 'subject_detail' subject.id %}">Показать все заметки</a></p>
+    </div>
+{% else %}
+    <div class="empty-state">
+        <div class="empty-pill">Заметок пока нет</div>
+        <p class="empty-subtitle">Добавьте заметку, чтобы она появилась здесь</p>
+    </div>
+{% endif %}
+{% endblock %}

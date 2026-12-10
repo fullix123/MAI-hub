@@ -1,0 +1,124 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}МАИ Студент{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'core/styles.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    {% block backdrop %}
+    <div class="sky-backdrop" aria-hidden="true">
+        <div class="sky-scene">
+            <img class="sky-cloud sky-cloud-3" src="{% static 'core/img/cloud-3.svg' %}" alt="" decoding="async">
+            <div class="sky-plane-wrap">
+                <div class="sky-plane-rot">
+                    <img class="sky-plane-img" src="{% static 'core/img/airplane-departure.svg' %}" alt="" decoding="async">
+                </div>
+            </div>
+            <img class="sky-cloud sky-cloud-1" src="{% static 'core/img/cloud-1.svg' %}" alt="" decoding="async">
+            <img class="sky-cloud sky-cloud-6-bottom" src="{% static 'core/img/cloud-6.svg' %}" alt="" decoding="async">
+            <img class="sky-cloud sky-cloud-6-left" src="{% static 'core/img/cloud-6.svg' %}" alt="" decoding="async">
+            <img class="sky-cloud sky-cloud-4" src="{% static 'core/img/cloud-4.svg' %}" alt="" decoding="async">
+            <img class="sky-cloud sky-cloud-5" src="{% static 'core/img/cloud-5.svg' %}" alt="" decoding="async">
+        </div>
+    </div>
+    {% endblock %}
+
+    {% block header %}
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a class="brand" href="{% url 'home' %}">МАИ Студент</a>
+
+            {% if user.is_authenticated %}
+                {% with url_name=request.resolver_match.url_name %}
+                <nav class="topbar-nav" aria-label="Основная навигация">
+                    <a class="nav-pill {% if url_name == 'home' or url_name == 'subject_detail' or url_name == 'create_subject' or url_name == 'create_note' or url_name == 'note_detail' or url_name == 'edit_note' or url_name == 'group_notes' %}is-active{% endif %}"
+                       href="{% url 'home' %}">Предметы</a>
+                    <a class="nav-pill {% if url_name == 'schedule' %}is-active{% endif %}"
+                       href="{% url 'schedule' %}">Расписание</a>
+                    <a class="nav-pill {% if url_name == 'exams' %}is-active{% endif %}"
+                       href="{% url 'exams' %}">Экзамены</a>
+                </nav>
+                {% endwith %}
+
+                <div class="topbar-actions">
+                    <button id="profile-menu-trigger"
+                            class="avatar-trigger"
+                            type="button"
+                            aria-label="Меню профиля"
+                            aria-haspopup="menu"
+                            aria-expanded="false"
+                            commandfor="profile-menu"
+                            command="toggle-popover">
+                        {{ user.username|first|upper }}
+                    </button>
+
+                    <div id="profile-menu" class="popup-menu popup-menu-profile" popover="auto">
+                        <div class="popup-menu-header">
+                            <span class="popup-menu-username">{{ user.username }}</span>
+                            <span class="popup-menu-group">
+                                {% if user.profile.group %}
+                                    Группа {{ user.profile.group.name }}
+                                {% else %}
+                                    Группа не выбрана
+                                {% endif %}
+                            </span>
+                        </div>
+                        <hr>
+                        <div class="popup-menu-list" focusgroup="menu nomemory" aria-labelledby="profile-menu-trigger">
+                            <a class="popup-menu-item" href="{% url 'group_notes' %}">Конспекты группы</a>
+                            <a class="popup-menu-item" href="{% url 'profile' %}">Настройки профиля</a>
+                            <a class="popup-menu-item" href="{% url 'profile' %}#tg-heading">Уведомления в Telegram</a>
+                            <form action="{% url 'logout' %}" method="post">
+                                {% csrf_token %}
+                                <button type="submit" class="popup-menu-item popup-menu-item-danger">Выйти</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="topbar-actions">
+                    <a class="btn btn-secondary" href="{% url 'login' %}">Войти</a>
+                    <a class="btn btn-primary" href="{% url 'register' %}">Регистрация</a>
+                </div>
+            {% endif %}
+        </div>
+    </header>
+    {% endblock %}
+
+    <main class="page-main {% block main_class %}{% endblock %}">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert {% if message.tags %}alert-{{ message.tags }}{% endif %}" role="status">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <dialog id="confirm-delete-dialog" class="confirm-dialog" closedby="any" aria-labelledby="confirm-delete-title" aria-describedby="confirm-delete-desc">
+        <h1 id="confirm-delete-title" class="confirm-dialog-title">Удалить?</h1>
+        <p id="confirm-delete-desc" class="confirm-dialog-text">Все конспекты и файлы внутри него будут удалены навсегда.</p>
+        <div class="confirm-dialog-actions">
+            <form method="dialog">
+                <button type="submit" class="btn btn-secondary" autofocus>Отмена</button>
+            </form>
+            <form id="confirm-delete-form" method="post" action="">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger">Удалить</button>
+            </form>
+        </div>
+    </dialog>
+
+    <script src="{% static 'core/app.js' %}" defer></script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

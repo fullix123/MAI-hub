@@ -1,0 +1,133 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Настройки профиля — МАИ Студент{% endblock %}
+
+{% block body_class %}page-muted{% endblock %}
+
+{% block backdrop %}{% endblock %}
+
+{% block content %}
+<div class="form-center-wrap">
+    <section class="form-card form-card-profile">
+        <div class="page-header-top" style="gap: 12px;">
+            <a class="back-link" href="{% url 'home' %}" style="margin-bottom: 0;">&larr; Главная</a>
+            <h1 class="page-title">Настройки профиля: {{ user.username }}</h1>
+        </div>
+
+        <form method="post" style="display: flex; flex-direction: column; gap: 20px;">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+
+            <div class="field-group">
+                <label class="field-label" for="{{ form.group.id_for_label }}">{{ form.group.label }}</label>
+                {% include "core/_group_combobox.html" with field=form.group error_id="group-errors" %}
+                {% if form.group.errors %}
+                    <ul id="group-errors" class="field-errors">
+                        {% for error in form.group.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <div class="form-actions-start">
+                <a class="btn btn-secondary" href="{% url 'home' %}">Отмена</a>
+                <button type="submit" class="btn btn-primary">Сохранить</button>
+            </div>
+        </form>
+
+        <hr class="tg-divider">
+
+        <section class="tg-section" aria-labelledby="tg-heading">
+            <div class="tg-header">
+                <div>
+                    <h2 id="tg-heading" class="tg-heading">Уведомления в Telegram</h2>
+                    <p class="tg-subtitle">
+                        Бот напомнит в {{ tg_reminder_hour|stringformat:"02d" }}:00 МСК за <b>7 дней</b>, <b>3 дня</b> и <b>1 день</b>
+                        об экзаменах и отмеченных вами зачётах.
+                    </p>
+                </div>
+                {% if profile.has_telegram %}
+                    <span class="badge badge-green">Подключён</span>
+                {% elif tg_bot_configured %}
+                    <span class="badge badge-muted">Не привязан</span>
+                {% else %}
+                    <span class="badge badge-muted">Не настроен</span>
+                {% endif %}
+            </div>
+
+            {% if not tg_bot_configured %}
+                <div class="tg-status-box tg-status-muted">
+                    Токен бота пока не задан. Укажите <code>TELEGRAM_BOT_TOKEN</code> в <code>.env</code> и перезапустите сервер.
+                </div>
+            {% elif profile.has_telegram %}
+                <div class="tg-status-box">
+                    Аккаунт Telegram:
+                    <b>{% if profile.telegram_username %}@{{ profile.telegram_username }}{% else %}ID {{ profile.telegram_chat_id }}{% endif %}</b>
+                </div>
+
+                <form method="post" class="tg-switch-form" aria-labelledby="tg-notify-label">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="tg_toggle_notifications">
+                    <div class="tg-switch-row">
+                        <div class="tg-switch-copy">
+                            <label id="tg-notify-label" class="field-label" for="tg-notifications" style="margin: 0;">Получать напоминания в Telegram</label>
+                            <span class="tg-hint">Также можно управлять командами <code>/stop</code> и <code>/start</code> в боте</span>
+                        </div>
+                        <input id="tg-notifications"
+                               name="telegram_notifications_enabled"
+                               type="checkbox"
+                               switch
+                               class="tg-switch-input"
+                               {% if profile.telegram_notifications_enabled %}checked{% endif %}>
+                    </div>
+                    <div class="tg-actions-row">
+                        <button type="submit" class="btn btn-primary btn-compact">Сохранить уведомления</button>
+                    </div>
+                </form>
+
+                <div class="tg-actions-row">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="tg_test">
+                        <button type="submit" class="btn btn-secondary btn-compact">Отправить тестовое уведомление</button>
+                    </form>
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="tg_unlink">
+                        <button type="submit" class="btn btn-secondary btn-compact">Отвязать Telegram</button>
+                    </form>
+                </div>
+            {% else %}
+                <div class="tg-status-box">
+                    <p class="tg-hint" style="margin: 0 0 10px 0;">
+                        Нажмите кнопку ниже, чтобы открыть бота и автоматически привязать профиль:
+                    </p>
+                    <div class="tg-actions-row">
+                        {% if tg_deep_link %}
+                            <a class="btn btn-primary" href="{{ tg_deep_link }}" target="_blank" rel="noopener noreferrer">
+                                Подключить Telegram{% if tg_bot_username %} (@{{ tg_bot_username }}){% endif %}
+                            </a>
+                        {% endif %}
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="tg_refresh_link">
+                            <button type="submit" class="btn btn-secondary btn-compact">Обновить ссылку</button>
+                        </form>
+                    </div>
+                    {% if tg_link_token %}
+                        <div class="tg-manual-bind">
+                            <span>Если кнопка не сработала, отправьте боту команду:</span>
+                            <div class="tg-code-copy-row">
+                                <code class="tg-token-code">/start {{ tg_link_token }}</code>
+                                <button type="button" class="btn btn-secondary btn-compact" data-copy-text="/start {{ tg_link_token }}">Копировать</button>
+                            </div>
+                        </div>
+                    {% endif %}
+                    <p class="tg-hint" style="margin: 10px 0 0 0;">
+                        Одноразовая ссылка действует 30 минут. Зачёт на любой паре можно отметить в разделе «<a href="{% url 'schedule' %}">Расписание</a>».
+                    </p>
+                </div>
+            {% endif %}
+        </section>
+    </section>
+</div>
+{% endblock %}

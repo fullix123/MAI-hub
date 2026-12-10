@@ -1,0 +1,146 @@
+{% extends 'core/base.html' %}
+{% load ui_extras %}
+
+{% block title %}Экзамены{% if group_name %} — {{ group_name }}{% endif %} — МАИ Студент{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Сессия и экзамены</h1>
+        {% if group_name %}
+            <div class="page-subtitle-row">
+                <span class="chip chip-blue">Группа {{ group_name }}</span>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="actions-row">
+        {% if tg_connected and tg_enabled %}
+            <a class="btn btn-secondary" href="{% url 'profile' %}#tg-heading">Telegram подключён ✓</a>
+        {% elif tg_connected %}
+            <a class="btn btn-secondary" href="{% url 'profile' %}#tg-heading">Уведомления на паузе · Настроить</a>
+        {% else %}
+            <a class="btn btn-primary" href="{% url 'profile' %}#tg-heading">Подключить Telegram-уведомления</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if error_message %}
+    <div class="alert alert-error" role="alert">
+        {{ error_message }}
+        {% if not group_name %}
+            <a href="{% url 'profile' %}">Перейти в профиль</a>
+        {% endif %}
+    </div>
+{% else %}
+    {% if schedule_warning %}
+        <div class="alert alert-warning" role="alert">
+            Не удалось обновить официальное расписание МАИ ({{ schedule_warning }}), но отмеченные вами зачёты сохранены.
+        </div>
+    {% endif %}
+    <h2 class="section-title">Предстоящие</h2>
+    {% if upcoming_exams %}
+        <div class="exams-stack">
+            {% for item in upcoming_exams %}
+                <article class="day-card">
+                    <div class="day-card-header">
+                        <h3 class="section-title">
+                            {{ item.lesson.date|date:"d.m.Y" }} ({{ item.weekday }})
+                            {{ item.lesson.start|time:"H:i" }}–{{ item.lesson.end|time:"H:i" }}
+                        </h3>
+                        <span class="badge badge-bold {% if item.days_left == 0 %}badge-red{% elif item.days_left <= 3 %}badge-orange{% else %}badge-muted{% endif %}">
+                            {% if item.days_left == 0 %}
+                                Сегодня!
+                            {% elif item.days_left == 1 %}
+                                Завтра
+                            {% else %}
+                                Через {{ item.days_left }} дн.
+                            {% endif %}
+                        </span>
+                    </div>
+
+                    <div class="lesson-card{% if item.lesson.is_user_credit %} lesson-card-marked{% endif %}">
+                        <div class="lesson-card-top">
+                            <span class="exam-subject">{{ item.lesson.subject }}</span>
+                            <div class="lesson-badges">
+                                {% if item.lesson.kinds %}
+                                    <span class="badge {{ item.lesson.kinds|lesson_kind_class }}">{{ item.lesson.kinds|join:", " }}</span>
+                                {% endif %}
+                                {% if item.lesson.is_user_credit %}
+                                    <span class="badge badge-credit">Отмечен вручную</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        {% if item.lesson.rooms or item.lesson.teachers %}
+                            <div class="lesson-details">
+                                {% if item.lesson.rooms %}{{ item.lesson.rooms|join:", " }}{% endif %}{% if item.lesson.rooms and item.lesson.teachers %} &middot; {% endif %}{% if item.lesson.teachers %}{{ item.lesson.teachers|join:", " }}{% endif %}
+                            </div>
+                        {% endif %}
+
+                        {% if item.lesson.links %}
+                            <div class="lesson-links">
+                                {% for link in item.lesson.links %}
+                                    <a href="{{ link }}" target="_blank" rel="noopener noreferrer">Ссылка</a>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        {% if item.lesson.is_user_credit and item.lesson.marked_credit_id %}
+                            <div class="lesson-card-footer">
+                                <form method="post" action="{% url 'remove_credit' item.lesson.marked_credit_id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-credit-toggle is-active">Снять отметку</button>
+                                </form>
+                            </div>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="day-card">
+            <p class="body-muted" style="margin: 0;">
+                Предстоящих экзаменов и зачётов пока нет. Отметить пару как зачёт можно в разделе «<a href="{% url 'schedule' %}">Расписание</a>».
+            </p>
+        </div>
+    {% endif %}
+
+    {% if past_exams %}
+        <h2 class="section-title">Прошедшие</h2>
+        <div class="exams-stack">
+            {% for item in past_exams %}
+                <article class="day-card is-past">
+                    <div class="day-card-header">
+                        <h3 class="section-title">
+                            {{ item.lesson.date|date:"d.m.Y" }} ({{ item.weekday }})
+                            {{ item.lesson.start|time:"H:i" }}–{{ item.lesson.end|time:"H:i" }}
+                        </h3>
+                    </div>
+
+                    <div class="lesson-card">
+                        <div class="lesson-card-top">
+                            <span class="exam-subject">{{ item.lesson.subject }}</span>
+                            <div class="lesson-badges">
+                                {% if item.lesson.kinds %}
+                                    <span class="badge badge-past">{{ item.lesson.kinds|join:", " }}</span>
+                                {% endif %}
+                                {% if item.lesson.is_user_credit %}
+                                    <span class="badge badge-past">Отмечен вручную</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% if item.lesson.is_user_credit and item.lesson.marked_credit_id %}
+                            <div class="lesson-card-footer">
+                                <form method="post" action="{% url 'remove_credit' item.lesson.marked_credit_id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-credit-toggle is-active">Снять отметку</button>
+                                </form>
+                            </div>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endif %}
+{% endblock %}

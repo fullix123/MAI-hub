@@ -1,0 +1,80 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Новая заметка — {{ subject.name }} — МАИ Студент{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde@2.18.0/dist/easymde.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+{% endblock %}
+
+{% block content %}
+<div class="page-header-top">
+    <a class="back-link" href="{% url 'subject_detail' subject.id %}">&larr; {{ subject.name }}</a>
+    <h1 class="page-title">Новая заметка по предмету: {{ subject.name }}</h1>
+</div>
+
+<form class="form-card-note" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="field-group">
+        <label class="field-label" for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+        <input id="{{ form.title.id_for_label }}"
+               name="{{ form.title.html_name }}"
+               type="text"
+               class="control control-title {% if form.title.errors %}is-invalid{% endif %}"
+               value="{{ form.title.value|default_if_none:'' }}"
+               maxlength="200"
+               required
+               {% if form.title.errors %}aria-invalid="true" aria-describedby="title-errors"{% endif %}>
+        {% if form.title.errors %}
+            <ul id="title-errors" class="field-errors">
+                {% for error in form.title.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+    </div>
+
+    <div class="field-group editor-wrapper">
+        <label class="field-label" for="{{ form.content.id_for_label }}">{{ form.content.label }}</label>
+        {{ form.content }}
+        {% if form.content.errors %}
+            <ul class="field-errors">
+                {% for error in form.content.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+    </div>
+
+    <div class="field-group">
+        <div class="checkbox-row">
+            {{ form.is_shared }}
+            <label for="{{ form.is_shared.id_for_label }}">{{ form.is_shared.label }}</label>
+        </div>
+        {% if not user_group %}
+            <p class="field-help">Чтобы делиться конспектом с группой, выберите группу в профиле.</p>
+        {% endif %}
+    </div>
+
+    <div class="field-group">
+        <span class="field-label">Прикрепить файлы (можно выделить несколько):</span>
+        <div class="file-picker-row">
+            <input id="id_files"
+                   class="visually-hidden"
+                   type="file"
+                   name="files"
+                   multiple
+                   data-file-status="files-status">
+            <label for="id_files" class="btn btn-secondary">Выбрать файл</label>
+            <span id="files-status" class="caption">Файл пока не выбран</span>
+        </div>
+        <p class="field-help">Документы, фото (кроме SVG), архивы и код; до 20 МБ на файл и до 50 МБ за запрос.</p>
+    </div>
+
+    <div class="form-actions-start">
+        <button type="submit" class="btn btn-primary">Сохранить заметку</button>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_scripts %}
+{% include 'core/_markdown_editor.html' %}
+{% endblock %}

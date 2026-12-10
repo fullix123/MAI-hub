@@ -1,0 +1,39 @@
+databases:
+  - name: mai-hub-db
+    databaseName: mai_hub
+    user: mai_hub
+    plan: free
+
+services:
+  - type: web
+    name: mai-hub
+    runtime: python
+    plan: free
+    healthCheckPath: /healthz/
+    buildCommand: "bash build.sh"
+    startCommand: "python manage.py migrate --noinput && (python manage.py load_mai_groups --if-empty || true) && python manage.py configure_telegram_webhook && gunicorn mai_hub.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60"
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.10"
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mai-hub-db
+          property: connectionString
+      - key: TELEGRAM_WEBHOOK_SECRET
+        generateValue: true
+      - key: TELEGRAM_CRON_SECRET
+        generateValue: true
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
+      - key: TELEGRAM_REMINDER_HOUR
+        value: "12"
+      - key: MAX_UPLOAD_FILE_SIZE_MB
+        value: "20"
+      - key: MAX_UPLOAD_TOTAL_SIZE_MB
+        value: "50"

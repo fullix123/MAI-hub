@@ -1,0 +1,57 @@
+<script src="https://cdn.jsdelivr.net/npm/easymde@2.18.0/dist/easymde.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const textarea = document.getElementById("id_content");
+        if (!textarea || typeof EasyMDE === "undefined") return;
+
+        new EasyMDE({
+            element: textarea,
+            spellChecker: false,
+            autosave: { enabled: false },
+            placeholder: "Пишите конспект в Markdown. Формулы: $E = mc^2$",
+            toolbar: [
+                "bold", "italic", "heading", "|",
+                "quote", "unordered-list", "ordered-list", "|",
+                "code", "table", "link", "|",
+                "preview", "side-by-side", "fullscreen", "|",
+                "guide"
+            ],
+            previewRender: function(plainText, preview) {
+                const mathBlocks = [];
+                const protectedText = plainText.replace(
+                    /(```[\s\S]*?```|`[^`\n]+?`)|(\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\.|[^$\\\n])+(?<!\s)\$)/g,
+                    (match, codeBlock, mathBlock) => {
+                        if (codeBlock) return codeBlock;
+                        mathBlocks.push(mathBlock);
+                        return `MATHPLACEHOLDER${mathBlocks.length - 1}END`;
+                    }
+                );
+
+                let html = this.parent.markdown(protectedText);
+                html = html.replace(/MATHPLACEHOLDER(\d+)END/g, (_, idx) => {
+                    return mathBlocks[idx]
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;");
+                });
+
+                setTimeout(() => {
+                    if (window.renderMathInElement) {
+                        renderMathInElement(preview, {
+                            delimiters: [
+                                {left: "$$", right: "$$", display: true},
+                                {left: "$", right: "$", display: false}
+                            ],
+                            throwOnError: false
+                        });
+                    }
+                }, 0);
+
+                return html;
+            }
+        });
+    });
+</script>

@@ -1,0 +1,102 @@
+{% extends 'core/base.html' %}
+{% load ui_extras %}
+
+{% block title %}Расписание{% if group_name %} {{ group_name }}{% endif %} — МАИ Студент{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Расписание</h1>
+        <div class="page-subtitle-row">
+            {% if group_name %}
+                <span class="chip chip-blue">Группа {{ group_name }}</span>
+            {% endif %}
+            <span>Неделя: <strong>{{ week_start|date:"d.m.Y" }} – {{ week_end|date:"d.m.Y" }}</strong></span>
+        </div>
+    </div>
+
+    {% if group_name %}
+        <div class="actions-row">
+            <a class="btn btn-secondary" href="?week={{ prev_week }}">&larr; Предыдущая неделя</a>
+            <a class="btn btn-primary" href="{% url 'schedule' %}">Текущая неделя</a>
+            <a class="btn btn-secondary" href="?week={{ next_week }}">Следующая неделя &rarr;</a>
+        </div>
+    {% endif %}
+</div>
+
+{% if error_message %}
+    <div class="alert alert-error" role="alert">
+        {{ error_message }}
+        {% if not group_name %}
+            <a href="{% url 'profile' %}">Перейти в профиль</a>
+        {% endif %}
+    </div>
+{% else %}
+    <div class="cards-stack">
+        {% for day in days_schedule %}
+            <article class="day-card">
+                <div class="day-card-header">
+                    <div class="day-card-title-group">
+                        <h2 class="section-title">{{ day.weekday }} {{ day.date|date:"d.m.Y" }}</h2>
+                        {% if day.is_today %}
+                            <span class="badge badge-blue">Сегодня</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if day.lessons %}
+                    {% for entry in day.lessons %}
+                        {% with lesson=entry.lesson %}
+                            <div class="lesson-card{% if entry.is_marked_credit %} lesson-card-marked{% endif %}">
+                                <div class="lesson-card-top">
+                                    <span class="lesson-time">{{ lesson.start|time:"H:i" }}–{{ lesson.end|time:"H:i" }}</span>
+                                    <div class="lesson-badges">
+                                        {% if lesson.kinds %}
+                                            <span class="badge {{ lesson.kinds|lesson_kind_class }}">{{ lesson.kinds|join:", " }}</span>
+                                        {% endif %}
+                                        {% if entry.is_marked_credit %}
+                                            <span class="badge badge-credit" data-credit-badge>Зачёт</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="lesson-subject">{{ lesson.subject }}</div>
+                                {% if lesson.rooms or lesson.teachers %}
+                                    <div class="lesson-details">
+                                        {% if lesson.rooms %}{{ lesson.rooms|join:", " }}{% endif %}{% if lesson.rooms and lesson.teachers %} &middot; {% endif %}{% if lesson.teachers %}{{ lesson.teachers|join:", " }}{% endif %}
+                                    </div>
+                                {% endif %}
+                                {% if lesson.links %}
+                                    <div class="lesson-links">
+                                        {% for link in lesson.links %}
+                                            <a href="{{ link }}" target="_blank" rel="noopener noreferrer">Ссылка на занятие</a>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                {% if not entry.is_official_assessment %}
+                                    <div class="lesson-card-footer">
+                                        <form method="post" action="{% url 'toggle_credit' %}" class="credit-toggle-form" data-credit-form>
+                                            {% csrf_token %}
+                                            <input type="hidden" name="lesson_key" value="{{ entry.key }}">
+                                            <input type="hidden" name="week" value="{{ week_offset }}">
+                                            <button type="submit"
+                                                    class="btn-credit-toggle{% if entry.is_marked_credit %} is-active{% endif %}"
+                                                    aria-pressed="{% if entry.is_marked_credit %}true{% else %}false{% endif %}"
+                                                    data-credit-btn>
+                                                {% if entry.is_marked_credit %}Зачёт ✓ · Снять{% else %}Отметить как зачёт{% endif %}
+                                            </button>
+                                        </form>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        {% endwith %}
+                    {% endfor %}
+                {% else %}
+                    <div class="lesson-card">
+                        <span class="lesson-subject body-muted">Занятий нет</span>
+                    </div>
+                {% endif %}
+            </article>
+        {% endfor %}
+    </div>
+{% endif %}
+{% endblock %}

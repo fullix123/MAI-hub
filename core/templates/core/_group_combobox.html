@@ -1,0 +1,20 @@
+<div class="group-combobox"
+     data-group-combobox
+     data-placeholder="Поиск: М3О-236БВ-25"
+     data-error-id="{{ error_id|default:'' }}">
+    <select id="{{ field.id_for_label }}"
+            name="{{ field.html_name }}"
+            class="control {% if field.errors %}is-invalid{% endif %}"
+            required
+            {% if field.errors %}aria-invalid="true" aria-describedby="{{ error_id }}"{% endif %}>
+        <option value="">{{ field.field.empty_label|default:"Выберите группу" }}</option>
+        {% for study_group in field.field.queryset %}
+            <option value="{{ study_group.pk }}"
+                    {% if study_group.meta_label %}data-meta="{{ study_group.meta_label }}"{% endif %}
+                    {% if study_group.level %}data-level="{{ study_group.level }}"{% endif %}
+                    {% if field.value|stringformat:"s" == study_group.pk|stringformat:"s" %}selected{% endif %}>
+                {{ study_group.name }}
+            </option>
+        {% endfor %}
+    </select>
+</div>

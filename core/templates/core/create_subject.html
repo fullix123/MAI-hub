@@ -1,0 +1,50 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Новый предмет — МАИ Студент{% endblock %}
+
+{% block body_class %}page-muted{% endblock %}
+
+{% block backdrop %}{% endblock %}
+
+{% block content %}
+<div class="form-center-wrap">
+    <section class="form-card form-card-subject">
+        <div class="page-header-top" style="gap: 12px;">
+            <a class="back-link" href="{% url 'home' %}" style="margin-bottom: 0;">&larr; Предметы</a>
+            <h1 class="page-title">Новый предмет</h1>
+            <p class="body-muted" style="margin: 0;">Добавьте предмет, чтобы вести по нему конспекты</p>
+        </div>
+
+        <form method="post" style="display: flex; flex-direction: column; gap: 20px;">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+
+            <div class="field-group">
+                <label class="field-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+                <input id="{{ form.name.id_for_label }}"
+                       name="{{ form.name.html_name }}"
+                       type="text"
+                       class="control {% if form.name.errors %}is-invalid{% endif %}"
+                       value="{{ form.name.value|default_if_none:'' }}"
+                       placeholder="Например: Базы данных"
+                       maxlength="100"
+                       required
+                       aria-describedby="{% if form.name.errors %}name-errors{% else %}name-help{% endif %}"
+                       {% if form.name.errors %}aria-invalid="true"{% endif %}>
+                {% if form.name.errors %}
+                    <ul id="name-errors" class="field-errors">
+                        {% for error in form.name.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                {% else %}
+                    <p id="name-help" class="field-help">До 100 символов</p>
+                {% endif %}
+            </div>
+
+            <div class="form-actions-end">
+                <a class="btn btn-secondary" href="{% url 'home' %}">Отмена</a>
+                <button type="submit" class="btn btn-primary">Добавить</button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}
