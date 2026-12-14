@@ -78,49 +78,140 @@
 └── start_.bat                             # Быстрый запуск сайта, бота и Cloudflare/ngrok-туннеля
 ```
 
-## Быстрый старт (локально)
+## Быстрый запуск с нуля (просто копируйте команды)
 
-1. Создайте и активируйте виртуальное окружение, установите зависимости:
-   ```bash
-   python -m venv .venv
-   # Windows:
-   .venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+> **Важно про `.env` и ключи:** файл `.env` (с токеном бота и секретами) и база `db.sqlite3` добавлены в `.gitignore` и **никогда не публикуются в GitHub**. В репозитории лежит только безопасный шаблон `.env.example`.
 
-2. Скопируйте `.env.example` в `.env` и задайте параметры (`DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, при необходимости `TELEGRAM_BOT_TOKEN` и `TELEGRAM_BOT_USERNAME`).
+### Вариант 1. Открыть готовый работающий сайт (без установки)
 
-3. Примените миграции:
-   ```bash
-   python manage.py migrate
-   ```
+Сайт уже развёрнут на Render: `https://mai-hub-rvbe.onrender.com`  
+*(На бесплатном тарифе после 15 минут простоя первое открытие занимает ~30–50 секунд, пока сервер проснётся.)*
 
-4. Загрузите учебные группы МАИ в базу данных (или добавьте вручную для оффлайн-теста):
-   ```bash
-   python manage.py load_mai_groups
-   # или без доступа к сети:
-   python manage.py load_mai_groups --groups М8О-201Б-23 М3О-236БВ-25
-   ```
+Telegram-бот сервиса: `@mai_hub_notifications_bot` (привязывается в разделе **Профиль** после входа на сайт).
 
-5. (Опционально) Создайте суперпользователя для доступа к `/admin/`:
-   ```bash
-   python manage.py createsuperuser
-   ```
+### Вариант 2. Запустить сайт локально на своём компьютере
 
-6. Запустите локальный сервер (и при необходимости Telegram-бота в режиме long-polling):
-   ```bash
-   python manage.py runserver
-   # во втором терминале (если настроен TELEGRAM_BOT_TOKEN):
-   python manage.py run_telegram_bot
-   ```
-   Разовая проверка отправки уведомлений без ожидания `12:00` МСК:
-   ```bash
-   python manage.py send_exam_reminders --ignore-time
-   ```
+**Ничего вручную создавать в БД не нужно:** при первом запуске `python manage.py runserver` автоматически создастся файл `db.sqlite3`, применятся все 8 миграций и загрузятся учебные группы МАИ (при наличии интернета). Локальный сайт работает даже **без** файла `.env`.
 
-### Быстрый запуск на Windows (`start_.bat`)
+#### 1) Скачайте репозиторий и перейдите в папку проекта
 
-Сценарий `start_.bat` автоматически проверяет проект (`manage.py check`), применяет миграции, при наличии `TELEGRAM_BOT_TOKEN` запускает `run_telegram_bot` в отдельном окне и позволяет поднять сайт локально либо с публичным HTTPS-туннелем (Cloudflare Tunnel или ngrok).
+```bash
+git clone https://github.com/fullix123/MAI-hub.git
+cd MAI-hub
+```
+
+#### 2) Создайте виртуальное окружение и установите зависимости
+
+**Windows (PowerShell):**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+**Windows (CMD / командная строка):**
+```bat
+python -m venv .venv
+.venv\Scripts\activate.bat
+pip install -r requirements.txt
+```
+
+**macOS / Linux:**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+*(Если на Windows PowerShell запрещает `Activate.ps1`, можно просто не активировать окружение, а писать `.\.venv\Scripts\python.exe` вместо `python` и `.\.venv\Scripts\pip.exe` вместо `pip`.)*
+
+#### 3) *(По желанию)* Создайте локальный `.env` из шаблона
+
+```powershell
+# Windows (PowerShell или CMD):
+copy .env.example .env
+
+# macOS / Linux:
+cp .env.example .env
+```
+
+В шаблоне `.env.example` по умолчанию включён локальный режим `DJANGO_DEBUG=True`, поэтому сайт сразу откроется со всеми стилями и без ошибок ключа. Для подключения своего Telegram-бота укажите внутри `.env` свой `TELEGRAM_BOT_TOKEN` (полученный у `@BotFather`).
+
+#### 4) Запустите сервер (БД создастся автоматически)
+
+```bash
+python manage.py runserver
+```
+
+После запуска откройте в браузере: **`http://127.0.0.1:8000`**
+
+Нажмите **«Зарегистрироваться»**, придумайте логин/пароль и выберите любую из загруженных учебных групп МАИ (например, `М3О-236БВ-25`).
+
+> Если компьютер без доступа к интернету и при старте появилось предупреждение `[WARN] Не удалось загрузить группы МАИ`, добавьте тестовые группы вручную одной командой:
+> ```bash
+> python manage.py load_mai_groups --groups М3О-236БВ-25 М8О-201Б-23
+> ```
+
+#### 5) *(Опционально)* Доступ в админ-панель `/admin/`
+
+```bash
+python manage.py createsuperuser
+```
+
+После этого откройте `http://127.0.0.1:8000/admin/`.
+
+### Вариант 3. Запуск в 1 клик на Windows (`start_.bat`)
+
+Если `.venv` и зависимости из шага 2 уже установлены, просто запустите двойным кликом **`start_.bat`** — скрипт сам проверит проект, создаст `.env` из `.env.example` (если его нет), применит миграции, загрузит группы МАИ (`--if-empty`), запустит сайт (локально или через Cloudflare/ngrok) и при наличии `TELEGRAM_BOT_TOKEN` поднимет Telegram-бота в отдельном окне.
+
+---
+
+## Telegram-бот и проверка запросов к БД через консоль
+
+Веб-интерфейс работает на Django (`http://127.0.0.1:8000`), а Telegram-бот (`@mai_hub_notifications_bot`) подключается к той же базе данных через Django ORM.
+
+### 1) Проверка и запросы к БД прямо из консоли (работают без токена и без браузера)
+
+Вывести статистику по всем таблицам базы данных:
+```bash
+python manage.py shell -c "from django.contrib.auth.models import User; from core.models import StudyGroup, StudentProfile, Subject, Note, NoteFile, MarkedCredit, TelegramNotificationLog, StoredFile; print('Users:', User.objects.count(), '| Groups:', StudyGroup.objects.count(), '| Profiles:', StudentProfile.objects.count(), '| Subjects:', Subject.objects.count(), '| Notes:', Note.objects.count(), '| Files:', NoteFile.objects.count(), '| MarkedCredits:', MarkedCredit.objects.count(), '| TelegramLogs:', TelegramNotificationLog.objects.count(), '| StoredFiles:', StoredFile.objects.count())"
+```
+
+Посмотреть первые 10 учебных групп МАИ:
+```bash
+python manage.py shell -c "from core.models import StudyGroup; print(list(StudyGroup.objects.values_list('name', flat=True)[:10]))"
+```
+
+Посмотреть отмеченные зачёты и статус уведомлений Telegram:
+```bash
+python manage.py shell -c "from core.models import MarkedCredit, TelegramNotificationLog; print('MarkedCredits:', list(MarkedCredit.objects.values('user__username', 'subject', 'date')[:10])); print('ReminderLogs:', list(TelegramNotificationLog.objects.values('user__username', 'event_date', 'days_before')[:10]))"
+```
+
+Открыть интерактивную SQL-консоль (SQLite / PostgreSQL):
+```bash
+python manage.py dbshell
+```
+
+### 2) Запуск Telegram-бота и рассылки из консоли
+
+Чтобы запустить Telegram-бота локально от своего имени, вставьте ваш токен от `@BotFather` в локальный файл `.env` (в строку `TELEGRAM_BOT_TOKEN=...`, **не коммитьте `.env`**).
+
+```bash
+# Во втором терминале (постоянный приём команд /start, /exams, /stop и рассылка):
+python manage.py run_telegram_bot
+
+# Разовая проверка и отправка положенных напоминаний из БД (без ожидания 12:00 МСК):
+python manage.py send_exam_reminders --ignore-time
+```
+
+*(Без `TELEGRAM_BOT_TOKEN` веб-сайт, конспекты, формулы, расписание и ручная отметка зачётов работают полностью.)*
+
+### 3) Ручная загрузка групп или миграций (если нужно)
+
+```bash
+python manage.py migrate
+python manage.py load_mai_groups --if-empty
+```
 
 ## Деплой на Render (PostgreSQL + Webhook/Cron)
 

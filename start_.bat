@@ -47,7 +47,7 @@ if /I "%TUNNEL_MODE%"=="ngrok" (
 )
 
 echo.
-echo [1/4] Running Django system check (manage.py check)...
+echo [1/5] Running Django system check (manage.py check)...
 "%PY_EXE%" manage.py check
 if errorlevel 1 (
     echo.
@@ -56,7 +56,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [2/4] Applying database migrations (manage.py migrate)...
+echo [2/5] Applying database migrations (manage.py migrate)...
 "%PY_EXE%" manage.py migrate --noinput
 if errorlevel 1 (
     echo.
@@ -65,7 +65,13 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [3/4] Finding free local port (8000..8020)...
+echo [3/5] Loading MAI study groups if DB is empty...
+"%PY_EXE%" manage.py load_mai_groups --if-empty
+if errorlevel 1 (
+    echo [WARN] Could not fetch MAI groups automatically right now.
+)
+
+echo [4/5] Finding free local port (8000..8020)...
 set "PORT="
 if not "%~1"=="" set "PORT=%~1"
 if defined PORT goto :port_ready
@@ -89,7 +95,7 @@ if /I "%TUNNEL_MODE%"=="local" goto :start_local_only
 if /I "%TUNNEL_MODE%"=="ngrok" goto :prepare_ngrok
 
 :prepare_cloudflare
-echo [4/4] Looking for cloudflared.exe...
+echo [5/5] Looking for cloudflared.exe...
 call :find_cloudflared
 if defined CLOUDFLARED_EXE goto :launch_cloudflare
 
@@ -135,7 +141,7 @@ echo.
 goto :cleanup_django
 
 :prepare_ngrok
-echo [4/4] Looking for ngrok.exe...
+echo [5/5] Looking for ngrok.exe...
 set "NGROK_EXE="
 for /f "delims=" %%F in ('where ngrok 2^>nul') do (
     set "NGROK_EXE=%%F"
@@ -209,7 +215,7 @@ exit /b 0
 
 :start_local_only
 echo.
-echo [4/4] Starting Django locally at http://127.0.0.1:%PORT%
+echo [5/5] Starting Django locally at http://127.0.0.1:%PORT%
 echo Press Ctrl+C to stop the server.
 echo.
 call :start_bot_minimized
