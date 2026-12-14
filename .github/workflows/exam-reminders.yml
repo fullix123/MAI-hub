@@ -2,9 +2,10 @@ name: Exam Reminders Cron
 
 on:
   schedule:
-    # 09:00 UTC = 12:00 MSK; второй проход в 15:00 UTC (18:00 MSK) страхует дневные сбои
-    - cron: "0 9 * * *"
-    - cron: "0 15 * * *"
+    # Запускаем каждые 2 часа, чтобы при задержках очереди GitHub Actions часть прогонов
+    # гарантированно попадала в окно 12:00–23:59 МСК. Дубли блокирует TelegramNotificationLog,
+    # а ночные запуски пропускаются проверкой TELEGRAM_REMINDER_HOUR=12 на стороне Django.
+    - cron: "0 */2 * * *"
   workflow_dispatch:
 
 jobs:
