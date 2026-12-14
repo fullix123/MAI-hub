@@ -11,7 +11,7 @@ on:
 jobs:
   trigger-reminders:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
       - name: Wake Render and trigger Telegram reminders
         env:
@@ -60,7 +60,7 @@ jobs:
                   "User-Agent": "mai-hub-gh-cron/1.0",
               },
           )
-          with urlopen(cron_req, timeout=30) as resp:
+          with urlopen(cron_req, timeout=75) as resp:
               payload = json.loads(resp.read().decode("utf-8"))
               print("Cron response:", json.dumps(payload, ensure_ascii=False))
               if not payload.get("ok"):
